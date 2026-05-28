@@ -1,0 +1,111 @@
+.room-grid {
+  display: grid;
+  grid-template-columns: 80px repeat(7, 1fr);
+  gap: 4px;
+  background: var(--surface-color);
+  border-radius: var(--radius-md);
+  padding: 8px;
+  border: 1px solid var(--border-color);
+}
+
+.room-grid-header {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+  padding: 8px 4px;
+  text-align: center;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.time-label {
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+  font-weight: 500;
+  text-align: right;
+  padding-right: 8px;
+  align-self: center;
+}
+
+.room-slot {
+  padding: 10px 6px;
+  border-radius: var(--radius-sm);
+  font-size: 0.78rem;
+  font-weight: 500;
+  text-align: center;
+  cursor: pointer;
+  transition: all var(--transition-fast);
+  background: var(--bg-soft);
+  border: 1px solid transparent;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 38px;
+}
+.room-slot:hover { border-color: var(--accent-color); }
+.room-slot.booked-self { background: var(--success-soft); color: var(--success); border-color: rgba(31,122,77,0.2); }
+.room-slot.booked-other { background: var(--danger-soft); color: var(--danger); border-color: rgba(183,28,28,0.2); cursor: not-allowed; }
+.room-slot.weekend { background: transparent; color: var(--text-muted); cursor: not-allowed; }
+
+.room-card {
+  background: var(--surface-color);
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border-color);
+  box-shadow: var(--shadow-sm);
+  padding: 22px;
+  margin-bottom: 22px;
+}
+
+.room-card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 14px;
+}
+
+.room-card-header h3 {
+  font-family: var(--font-display);
+  font-size: 1.15rem;
+  font-weight: 600;
+}
+
+.room-meta {
+  display: flex;
+  gap: 14px;
+  color: var(--text-secondary);
+  font-size: 0.82rem;
+}
+
+.week-nav {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  margin-bottom: 20px;
+  font-size: 1rem;
+  font-weight: 600;
+}
+.week-nav button {
+  width: 36px; height: 36px;
+  border-radius: var(--radius-md);
+  background: var(--surface-color);
+  border: 1px solid var(--border-color);
+  display: flex; align-items: center; justify-content: center;
+  transition: all var(--transition-fast);
+}
+.week-nav button:hover { border-color: var(--accent-color); color: var(--accent-color); }
+
+.legend {
+  display: flex;
+  gap: 16px;
+  flex-wrap: wrap;
+  font-size: 0.82rem;
+  color: var(--text-secondary);
+  margin-bottom: 20px;
+}
+.legend-item { display: flex; align-items: center; gap: 6px; }
+.legend-swatch {
+  width: 14px; height: 14px;
+  border-radius: 3px;
+  border: 1px solid var(--border-color);
+}

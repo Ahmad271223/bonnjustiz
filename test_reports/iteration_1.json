@@ -1,0 +1,30 @@
+{
+  "summary": "First iteration. Comprehensive backend + frontend testing of the BfJ Buchungssystem. Backend: 25/25 pytest cases pass (auth, properties/floors/desks/rooms/parkings filtering, bookings with conflict/role/anonymous/delegation, favorites, waitlist promotion, labels admin-only, user PATCH, search, analytics overview + by-property, QR PNG + QR scan). Frontend: full Playwright e2e through Login (admin + user) → Dashboard → Desks (30 desks, QR image, favorite toggle, booking creation toast) → Rooms (5 cards) → Parking (Elektro filter) → Analytics (22 SVGs/Recharts) → Favorites → Search (?q=admin returns admin user) → Admin (Benutzer + Labels tabs) → Logout → Non-admin login (admin nav correctly hidden). All German labels present.",
+  "backend_issues": { "critical": [], "minor": [] },
+  "frontend_issues": { "ui_bugs": [], "integration_issues": [], "design_issues": [] },
+  "test_report_links": [
+    "/app/backend/tests/backend_test.py",
+    "/app/test_reports/pytest/pytest_results.xml"
+  ],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "server.py is 988 lines — consider splitting into modules (auth.py, bookings.py, resources.py, analytics.py) before further growth.",
+    "CORS uses allow_origins=['*'] with allow_credentials=False. Login also sets an httpOnly cookie (access_token) but the cookie cannot be used cross-site by the SPA because credentials are disabled — currently irrelevant since the frontend uses Bearer token from localStorage, but the cookie code-path is effectively dead unless same-origin. Either remove the cookie or set explicit allowed origins + allow_credentials=True.",
+    "PATCH /floors, /desks, /rooms, /parkings accept raw `dict` and allow-list keys instead of Pydantic validation — works but weakens type-safety/error messages.",
+    "Bookings: rule lookup `db.rules.find_one({'applies_to_resource_types': resource_type})` will not match the seeded Standardregel for resource_type='room' (room is not in the seeded list ['desk','parking']). It falls back to default max_advance=90, so functionally fine, but unintended.",
+    "/api/qr accepts ?token= query param which works but the token then appears in server access logs — acceptable for QR <img> use-case, but worth documenting.",
+    "search() does `_enrich_booking` inside the loop sequentially — fine for limit=20 but could be batched.",
+    "JWT_SECRET hardcoded in .env (acceptable for dev seed)."
+  ],
+  "updated_files": [
+    "/app/backend/tests/backend_test.py"
+  ],
+  "success_rate": { "backend": "100% (25/25)", "frontend": "100% of attempted flows" },
+  "test_credentials": "admin@bfj.bund.de / Admin123!  •  user@bfj.bund.de / User123!  (from /app/memory/test_credentials.md)",
+  "seed_data_creation": "Backend auto-seeds 3 properties × 4 floors × 30 desks + 5 rooms + 40 parkings on first startup. Tests use seeded data; all TEST_-prefixed users/labels created during tests are cleaned up. Note: many bookings were created on user@bfj.bund.de during waitlist/anonymous/admin-on-behalf tests for tomorrow/+2/+3/+4 dates — they were deleted but if any test was interrupted prematurely there may be orphan bookings (not breaking).",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "main_agent_can_self_test": false,
+  "context_for_next_testing_agent": "Backend test suite at /app/backend/tests/backend_test.py is JUnit-XML enabled and reusable as regression. To run: REACT_APP_BACKEND_URL=<url> pytest /app/backend/tests/backend_test.py -v. Full suite takes ~145s due to bookings/waitlist sequencing. The frontend uses Bearer token (localStorage 'bfj_token'); cookies are set by backend but unused cross-site. QR PNG endpoint accepts ?token= query param (used by <img src>). 'admin' lower-cased on backend during register/login (test compares email.lower()). Sidebar testid `nav-admin` is the marker for admin-only visibility.",
+  "rca of the issue": "N/A — no bugs found. Two test-script issues self-fixed: (1) class-scoped desk_for_booking fixture requested function-scoped admin_headers → changed to function scope; (2) register test compared raw email vs server-lowercased email → compared with .lower()."
+}
