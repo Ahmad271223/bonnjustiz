@@ -14,6 +14,7 @@ import { Analytics } from './pages/Analytics';
 import { Search as SearchPage } from './pages/Search';
 import { Favorites } from './pages/Favorites';
 import { QRScan } from './pages/QRScan';
+import { Onsite } from './pages/Onsite';
 
 function ProtectedRoute({ children, adminOnly = false }) {
   const { user, loading } = useAuth();
@@ -57,6 +58,7 @@ export default function App() {
                       <Route path="/rooms" element={<RoomBooking />} />
                       <Route path="/parking" element={<ParkingBooking />} />
                       <Route path="/favorites" element={<Favorites />} />
+                      <Route path="/onsite" element={<Onsite />} />
                       <Route path="/search" element={<SearchPage />} />
                       <Route path="/analytics" element={<Analytics />} />
                       <Route

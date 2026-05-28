@@ -165,6 +165,9 @@ export function Dashboard() {
             <button className="action-btn" onClick={() => navigate('/parking')} data-testid="quick-parking">
               <Car size={18} /> Parkplatz buchen
             </button>
+            <button className="action-btn" onClick={() => navigate('/onsite')} data-testid="quick-onsite">
+              Heute vor Ort (Notfall-Übersicht)
+            </button>
             <button className="action-btn" onClick={() => navigate('/analytics')} data-testid="quick-analytics">
               Auslastungs­analyse öffnen
             </button>

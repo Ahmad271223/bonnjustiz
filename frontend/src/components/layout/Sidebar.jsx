@@ -2,7 +2,7 @@ import React from 'react';
 import { NavLink } from 'react-router-dom';
 import {
   Monitor, Calendar, Car, LayoutDashboard, Settings,
-  Star, Search, BarChart3, ShieldCheck
+  Star, Search, BarChart3, ShieldCheck, ShieldAlert
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import './Layout.css';
@@ -42,7 +42,10 @@ export function Sidebar() {
           <Search size={18} /><span>Personensuche</span>
         </NavLink>
 
-        <div className="section-label">Analyse</div>
+        <div className="section-label">Notfall &amp; Analyse</div>
+        <NavLink to="/onsite" className={({isActive}) => isActive ? 'nav-item active' : 'nav-item'} data-testid="nav-onsite">
+          <ShieldAlert size={18} /><span>Heute vor Ort</span>
+        </NavLink>
         <NavLink to="/analytics" className={({isActive}) => isActive ? 'nav-item active' : 'nav-item'} data-testid="nav-analytics">
           <BarChart3 size={18} /><span>Auslastung</span>
         </NavLink>

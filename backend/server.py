@@ -251,62 +251,76 @@ async def lifespan(app: FastAPI):
 
 
 async def seed_demo_data():
-    """Seed Liegenschaften, Etagen, Arbeitsplätze, Räume, Parkplätze."""
-    properties = [
-        {"name": "Hauptgebäude", "address": "Adenauerallee 99-103, 53113 Bonn", "created_at": datetime.now(timezone.utc)},
-        {"name": "Nebengebäude A", "address": "Adenauerallee 99, 53113 Bonn", "created_at": datetime.now(timezone.utc)},
-        {"name": "Nebengebäude B", "address": "Adenauerallee 103, 53113 Bonn", "created_at": datetime.now(timezone.utc)},
+    """Seed BfJ real-world counts: 3 Liegenschaften, 920 Arbeitsplätze, 15 Räume, 400 Parkplätze."""
+    # Real BfJ distribution across 3 properties (920 desks / 15 rooms / 400 parking total)
+    property_specs = [
+        {"name": "Hauptgebäude", "address": "Adenauerallee 99-103, 53113 Bonn",
+         "desks": 500, "rooms": 7, "parkings": 200, "floors": ["EG", "1. OG", "2. OG", "3. OG", "4. OG"]},
+        {"name": "Nebengebäude A", "address": "Adenauerallee 99, 53113 Bonn",
+         "desks": 240, "rooms": 4, "parkings": 120, "floors": ["EG", "1. OG", "2. OG", "3. OG"]},
+        {"name": "Nebengebäude B", "address": "Adenauerallee 103, 53113 Bonn",
+         "desks": 180, "rooms": 4, "parkings": 80, "floors": ["EG", "1. OG", "2. OG"]},
     ]
+
+    properties = [{"name": s["name"], "address": s["address"],
+                   "created_at": datetime.now(timezone.utc)} for s in property_specs]
     res = await db.properties.insert_many(properties)
     prop_ids = [str(_id) for _id in res.inserted_ids]
 
-    floor_names = ["EG", "1. OG", "2. OG", "3. OG"]
-    floor_ids_by_prop = {pid: [] for pid in prop_ids}
-    for pid in prop_ids:
+    floor_ids_by_prop = {}
+    for pid, spec in zip(prop_ids, property_specs):
         floors = [{"property_id": pid, "name": fn, "floor_plan_url": None,
-                   "created_at": datetime.now(timezone.utc)} for fn in floor_names]
+                   "created_at": datetime.now(timezone.utc)} for fn in spec["floors"]]
         r = await db.floors.insert_many(floors)
         floor_ids_by_prop[pid] = [str(_id) for _id in r.inserted_ids]
 
-    # Desks: ~30 per floor (smaller than 920 for demo perf)
+    # Desks: distribute across floors of each property
     desks = []
-    for pi, pid in enumerate(prop_ids):
+    for pi, (pid, spec) in enumerate(zip(prop_ids, property_specs)):
+        n_floors = len(spec["floors"])
+        desks_per_floor = spec["desks"] // n_floors
+        remainder = spec["desks"] % n_floors
         for fi, fid in enumerate(floor_ids_by_prop[pid]):
-            for d in range(30):
+            count = desks_per_floor + (1 if fi < remainder else 0)
+            for d in range(count):
                 desks.append({
                     "property_id": pid,
                     "floor_id": fid,
-                    "name": f"AP-{pi+1}.{fi}.{d+1}",
-                    "type": "Führungskraft" if d % 12 == 0 else "Standard",
+                    "name": f"AP-{pi+1}.{fi}.{d+1:03d}",
+                    "type": "Führungskraft" if d % 25 == 0 else "Standard",
                     "equipment": (["2 Monitore", "Stehschreibtisch", "Dockingstation"] if d % 3 == 0
                                   else ["1 Monitor", "Dockingstation"]),
-                    "x": (d % 6) * 16 + 5,
-                    "y": (d // 6) * 18 + 5,
+                    "x": (d % 10) * 10 + 2,
+                    "y": (d // 10) * 12 + 2,
                     "allowed_roles": [],
                     "created_at": datetime.now(timezone.utc),
                 })
-    await db.desks.insert_many(desks)
+    if desks:
+        await db.desks.insert_many(desks)
 
-    # Rooms: 5 per property (15 total)
+    # Rooms: per property
     rooms = []
-    for pi, pid in enumerate(prop_ids):
-        for ri in range(5):
+    for pi, (pid, spec) in enumerate(zip(prop_ids, property_specs)):
+        for ri in range(spec["rooms"]):
+            cap_options = [4, 6, 8, 12, 16, 20, 30]
             rooms.append({
                 "property_id": pid,
-                "floor_id": floor_ids_by_prop[pid][ri % 4],
+                "floor_id": floor_ids_by_prop[pid][ri % len(floor_ids_by_prop[pid])],
                 "name": f"Konferenzraum {pi+1}.{ri+1}",
-                "capacity": [4, 8, 12, 16, 20][ri],
-                "equipment": ["Beamer", "Whiteboard", "Videokonferenz"],
+                "capacity": cap_options[ri % len(cap_options)],
+                "equipment": ["Beamer", "Whiteboard", "Videokonferenz"] if ri % 2 == 0
+                             else ["Beamer", "Whiteboard"],
                 "allowed_roles": [],
                 "created_at": datetime.now(timezone.utc),
             })
-    await db.rooms.insert_many(rooms)
+    if rooms:
+        await db.rooms.insert_many(rooms)
 
-    # Parkings: ~40 per property
+    # Parkings per property
     parkings = []
-    for pi, pid in enumerate(prop_ids):
-        for k in range(40):
-            ptype = "Barrierefrei" if k % 20 == 0 else ("Elektro" if k % 10 == 0 else "Standard")
+    for pi, (pid, spec) in enumerate(zip(prop_ids, property_specs)):
+        for k in range(spec["parkings"]):
+            ptype = "Barrierefrei" if k % 25 == 0 else ("Elektro" if k % 10 == 0 else "Standard")
             parkings.append({
                 "property_id": pid,
                 "name": f"P-{pi+1}-{k+1:03d}",
@@ -314,24 +328,92 @@ async def seed_demo_data():
                 "allowed_roles": [],
                 "created_at": datetime.now(timezone.utc),
             })
-    await db.parkings.insert_many(parkings)
+    if parkings:
+        await db.parkings.insert_many(parkings)
 
-    # Default labels
+    # Default labels (Funktionsträger)
     await db.labels.insert_many([
         {"name": "Ersthelfer/in", "color": "#c62828"},
         {"name": "Brandschutzhelfer/in", "color": "#ef6c00"},
         {"name": "Evakuierungshelfer/in", "color": "#2e7d32"},
+        {"name": "Sicherheitsbeauftragte/r", "color": "#5e35b1"},
     ])
 
-    # Default rule
+    # Default rule (applies to all bookable resources incl. rooms)
     await db.rules.insert_one({
         "name": "Standardregel",
         "max_advance_days": 90,
         "max_bookings_per_day": 1,
         "applies_to_roles": [],
-        "applies_to_resource_types": ["desk", "parking"],
+        "applies_to_resource_types": ["desk", "room", "parking"],
         "created_at": datetime.now(timezone.utc),
     })
+
+    # Seed demo functional-role users with today's bookings (for "Heute vor Ort" demo)
+    await _seed_functional_users(prop_ids)
+
+
+async def _seed_functional_users(prop_ids: list):
+    """Create demo users with labels and book them in today so 'Heute vor Ort' has content."""
+    today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    demo_people = [
+        ("Anna Schmidt",      "anna.schmidt@bfj.bund.de",     ["Ersthelfer/in"]),
+        ("Markus Weber",      "markus.weber@bfj.bund.de",     ["Brandschutzhelfer/in"]),
+        ("Julia Becker",      "julia.becker@bfj.bund.de",     ["Ersthelfer/in", "Evakuierungshelfer/in"]),
+        ("Tobias Lange",      "tobias.lange@bfj.bund.de",     ["Evakuierungshelfer/in"]),
+        ("Sophie Hartmann",   "sophie.hartmann@bfj.bund.de",  ["Sicherheitsbeauftragte/r"]),
+        ("Daniel Fischer",    "daniel.fischer@bfj.bund.de",   ["Brandschutzhelfer/in", "Ersthelfer/in"]),
+        ("Lea Krüger",        "lea.krueger@bfj.bund.de",      ["Ersthelfer/in"]),
+        ("Philipp Wagner",    "philipp.wagner@bfj.bund.de",   ["Evakuierungshelfer/in"]),
+    ]
+    user_ids = []
+    for name, email, labels in demo_people:
+        existing = await db.users.find_one({"email": email})
+        if existing:
+            user_ids.append(str(existing["_id"]))
+            continue
+        r = await db.users.insert_one({
+            "email": email.lower(),
+            "password_hash": hash_password("Demo123!"),
+            "name": name,
+            "role": "user",
+            "labels": labels,
+            "created_at": datetime.now(timezone.utc),
+        })
+        user_ids.append(str(r.inserted_id))
+
+    # Pick distinct desks from different properties/floors and create bookings for today
+    bookings = []
+    used_desk_ids = set()
+    for i, uid in enumerate(user_ids):
+        prop_id = prop_ids[i % len(prop_ids)]
+        # Fetch a few desks of this property, then pick first unused one
+        desk = None
+        async for d in db.desks.find({"property_id": prop_id}).skip(i * 7).limit(20):
+            if str(d["_id"]) not in used_desk_ids:
+                desk = d
+                break
+        if not desk:
+            # fallback: any unused desk
+            async for d in db.desks.find({"property_id": prop_id}).limit(50):
+                if str(d["_id"]) not in used_desk_ids:
+                    desk = d
+                    break
+        if not desk:
+            continue
+        used_desk_ids.add(str(desk["_id"]))
+        bookings.append({
+            "resource_id": str(desk["_id"]),
+            "resource_type": "desk",
+            "date": today,
+            "time_slot": None,
+            "user_id": uid,
+            "booked_by": uid,
+            "is_anonymous": False,
+            "created_at": datetime.now(timezone.utc),
+        })
+    if bookings:
+        await db.bookings.insert_many(bookings)
 
 
 app = FastAPI(title="BfJ Buchungssystem", lifespan=lifespan)
@@ -978,6 +1060,106 @@ async def search(q: str = Query(..., min_length=1), user: dict = Depends(get_cur
     async for d in db.desks.find({"name": regex}).limit(20):
         desks_found.append(doc_out(d))
     return {"users": users_found, "desks": desks_found}
+
+
+# ---------- Onsite (Heute vor Ort) ----------
+@api.get("/onsite/today")
+async def onsite_today(_: dict = Depends(get_current_user)):
+    """Live-Übersicht: Welche Funktionsträger sind heute eingebucht?
+    Erfüllt LB §1.6 — Beschäftigte mit bestimmten Labels in Notfallsituationen schnell finden.
+    Gruppiert nach Liegenschaft → Etage; jede Person mit Labels, Buchung, Anonymitäts-Hinweis.
+    """
+    today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+
+    # Find all desk bookings for today
+    desk_bookings = []
+    async for b in db.bookings.find({"resource_type": "desk", "date": today}):
+        desk_bookings.append(b)
+
+    # Resolve users, desks, floors, properties
+    user_ids = list({b["user_id"] for b in desk_bookings if b.get("user_id")})
+    desk_ids = list({b["resource_id"] for b in desk_bookings})
+
+    users_by_id = {}
+    if user_ids:
+        async for u in db.users.find({"_id": {"$in": [ObjectId(x) for x in user_ids]}}):
+            users_by_id[str(u["_id"])] = u
+
+    desks_by_id = {}
+    if desk_ids:
+        async for d in db.desks.find({"_id": {"$in": [ObjectId(x) for x in desk_ids]}}):
+            desks_by_id[str(d["_id"])] = d
+
+    properties_by_id = {str(p["_id"]): p async for p in db.properties.find({})}
+    floors_by_id = {str(f["_id"]): f async for f in db.floors.find({})}
+
+    # Aggregate: only users with at least one label, grouped by property + floor
+    grouped = {}        # prop_id -> {name, floors: {floor_id -> {name, people: []}}}
+    label_counts = {}   # label -> count
+    total_with_label = 0
+    total_onsite = 0
+
+    for b in desk_bookings:
+        u = users_by_id.get(b.get("user_id"))
+        d = desks_by_id.get(b["resource_id"])
+        if not u or not d:
+            continue
+        total_onsite += 1
+        labels = u.get("labels", []) or []
+        if not labels:
+            continue
+        total_with_label += 1
+        for lab in labels:
+            label_counts[lab] = label_counts.get(lab, 0) + 1
+
+        pid = d["property_id"]
+        fid = d["floor_id"]
+        prop = properties_by_id.get(pid)
+        floor = floors_by_id.get(fid)
+        if not prop or not floor:
+            continue
+        if pid not in grouped:
+            grouped[pid] = {"id": pid, "name": prop["name"], "floors": {}}
+        if fid not in grouped[pid]["floors"]:
+            grouped[pid]["floors"][fid] = {"id": fid, "name": floor["name"], "people": []}
+        grouped[pid]["floors"][fid]["people"].append({
+            "user_id": str(u["_id"]),
+            "name": u["name"],
+            "email": u["email"],
+            "labels": labels,
+            "desk_name": d["name"],
+            "is_anonymous": b.get("is_anonymous", False),
+            "booking_id": str(b["_id"]),
+        })
+
+    # Convert nested dicts to sorted lists
+    properties_out = []
+    for pid, p in grouped.items():
+        floors_list = sorted(p["floors"].values(), key=lambda f: f["name"])
+        for f in floors_list:
+            f["people"].sort(key=lambda x: x["name"])
+        p["floors"] = floors_list
+        p["count"] = sum(len(f["people"]) for f in floors_list)
+        properties_out.append(p)
+    properties_out.sort(key=lambda x: x["name"])
+
+    # Labels collection for color mapping
+    labels_meta = {l["name"]: l for l in [doc_out(x) async for x in db.labels.find({})]}
+
+    return {
+        "date": today,
+        "total_onsite": total_onsite,
+        "total_with_label": total_with_label,
+        "label_counts": [
+            {
+                "name": k,
+                "count": v,
+                "color": labels_meta.get(k, {}).get("color", "#003c7d"),
+            }
+            for k, v in sorted(label_counts.items(), key=lambda x: -x[1])
+        ],
+        "properties": properties_out,
+    }
 
 
 app.include_router(api)

@@ -120,7 +120,8 @@ class TestSeededResources:
                          params={"property_id": pid})
         assert r.status_code == 200
         floors = r.json()
-        assert len(floors) == 4
+        # Hauptgebäude=5 floors, NebA=4, NebB=3 in updated BfJ seed
+        assert len(floors) in (3, 4, 5)
         assert all(f["property_id"] == pid for f in floors)
 
     def test_desks_filtered(self, admin_headers):
